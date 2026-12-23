@@ -1,0 +1,398 @@
+/* styles.css: Gifted. Phone first, centred at max 440px. Animates transform and opacity only (plus clip-path masks). */
+
+/* ================= FONTS (bundled from @fontsource, latin only, inlined as base64 woff2) ================= */
+@font-face { font-family: 'Silkscreen'; font-style: normal; font-weight: 400; font-display: swap; src: url('@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2') format('woff2'); } /* headings + buttons */
+@font-face { font-family: 'Silkscreen'; font-style: normal; font-weight: 700; font-display: swap; src: url('@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2') format('woff2'); } /* bold headings */
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2'); } /* body text */
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; font-display: swap; src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2') format('woff2'); } /* bold body text */
+
+/* ================= TOKENS ================= */
+:root {                                                   /* the design tokens from DESIGN.md */
+  --ink: #0b0709;                                         /* background */
+  --panel: #171014;                                       /* fields, cards */
+  --line: #2c1f26;                                        /* borders */
+  --pink: #e8336b;                                        /* primary */
+  --pink-dark: #8f1640;                                   /* button "pressed" shadow */
+  --blush: #ff8fb8;                                       /* labels, links */
+  --cream: #f6eee6;                                       /* text */
+  --dim: #9a8790;                                         /* secondary text */
+  --head: 'Silkscreen', ui-monospace, monospace;          /* heading font */
+  --body: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; /* body font */
+  --col: 440px;                                           /* the app column on desktop */
+  --gut: 18px;                                            /* side gutter */
+  --ease: cubic-bezier(.2, .8, .2, 1);                    /* soft landing */
+  --spring: cubic-bezier(.34, 1.56, .64, 1);              /* a little overshoot */
+  color-scheme: dark;                                     /* dark form controls and scrollbars */
+}                                                         /* end tokens */
+
+/* ================= BASE ================= */
+*, *::before, *::after { box-sizing: border-box; }        /* sane sizing */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* no surprise text zoom on iOS */
+html { overflow-x: hidden; }                              /* never scroll sideways (on html only, so body stays the normal scroller) */
+html, body { margin: 0; background: var(--ink); color: var(--cream); } /* ink page */
+body {                                                    /* the page */
+  font: 14px/1.55 var(--body);                            /* body type */
+  min-height: 100vh; min-height: 100svh;                  /* full height, small-viewport aware */
+  background-color: var(--ink);                           /* ink */
+  background-image:                                       /* a faint stitch-grid texture */
+    linear-gradient(rgba(255, 143, 184, .035) 1px, transparent 1px), /* horizontal threads */
+    linear-gradient(90deg, rgba(255, 143, 184, .035) 1px, transparent 1px); /* vertical threads */
+  background-size: 12px 12px;                             /* one stitch */
+  -webkit-tap-highlight-color: transparent;               /* no grey flash on tap */
+}                                                         /* end body */
+button, input, textarea { font: inherit; color: inherit; } /* form controls use our fonts */
+img, canvas { display: block; }                           /* no inline gaps */
+.bq { image-rendering: pixelated; }                       /* big bouquets render at capped resolution and scale up crisply */
+::selection { background: var(--pink); color: var(--cream); } /* pink selection */
+.boot { font-family: var(--head); text-align: center; padding: 40vh 20px 0; color: var(--blush); } /* the before-JS line */
+:focus-visible { outline: 2px dashed var(--blush); outline-offset: 3px; } /* visible keyboard focus */
+
+.app { position: relative; max-width: var(--col); margin: 0 auto; min-height: 100vh; min-height: 100svh; overflow-x: clip; } /* the centred column */
+.screen { position: relative; padding: 0 var(--gut) 28px; min-height: 100vh; min-height: 100svh; } /* every screen */
+@media (min-width: 480px) {                               /* desktop: the column floats on the stitched page */
+  .app { border-left: 1px solid var(--line); border-right: 1px solid var(--line); background: rgba(11, 7, 9, .82); box-shadow: 0 0 120px rgba(232, 51, 107, .08); } /* framed column */
+}                                                         /* end desktop */
+
+/* ================= TYPE ================= */
+.bigtype {                                                /* oversized editorial headlines */
+  font-family: var(--head); font-weight: 400;             /* pixel font */
+  margin: 0; line-height: .86; letter-spacing: -.02em;    /* tight leading */
+  text-transform: uppercase; color: var(--cream);         /* cream caps */
+  display: flex; flex-wrap: wrap; column-gap: .28em;      /* words wrap as whole words */
+  user-select: none; -webkit-user-select: none;           /* tapping letters shouldn't select them */
+  touch-action: manipulation;                             /* no double-tap zoom on letters */
+}                                                         /* end bigtype */
+.bigtype .w { display: inline-flex; white-space: nowrap; } /* one word never breaks */
+.bigtype .w.accent { color: var(--pink); }                /* pink accent words */
+.bigtype .ch {                                            /* each letter */
+  display: inline-block;                                  /* so it can move */
+  transition: transform .28s var(--spring), color .2s;    /* hover lift */
+  animation: rise .7s var(--ease) both;                   /* the intro: letters rise through a mask */
+  animation-delay: calc(var(--i) * 22ms);                 /* staggered */
+}                                                         /* end letter */
+@media (hover: hover) { .bigtype .ch:hover { transform: translateY(-.12em) rotate(-4deg); color: var(--blush); } } /* (hover devices only) lift + recolour on hover */
+.bigtype .ch.scatter { animation: scatter .6s steps(6) both; } /* tapped: blink apart into pixels and back */
+@keyframes rise { from { transform: translateY(.6em); opacity: 0; } to { transform: none; opacity: 1; } } /* letters rise in */
+@keyframes scatter { 0% { transform: scale(1); opacity: 1; } 30% { transform: scale(1.35) rotate(8deg); opacity: .15; } 60% { transform: scale(.8) rotate(-6deg); opacity: .7; } 100% { transform: none; opacity: 1; } } /* pixel scatter */
+.mega { font-size: min(14vw, 62px); margin: 10px 0 18px; } /* the landing headline: about 14vw on phones */
+.mega-done { font-size: min(13.4vw, 58px); }              /* done headline */
+.mega-recv { font-size: min(11.5vw, 50px); justify-content: center; margin: 6px 0 4px; } /* receiver headline */
+.step-title { font-size: min(11vw, 48px); margin: 2px 0 8px; } /* builder step headlines */
+.kicker { font: 11px/1 var(--head); letter-spacing: .14em; color: var(--blush); margin: 18px 0 8px; } /* small label above headlines */
+.kicker em, .label em { font-style: normal; color: var(--dim); } /* secondary part */
+.label { font: 10px/1 var(--head); letter-spacing: .16em; color: var(--dim); margin: 18px 0 10px; } /* field labels */
+.sub, .lede { color: var(--dim); margin: 0 0 14px; max-width: 34ch; } /* one-line help */
+.lede b { color: var(--cream); font-weight: 700; }        /* emphasis */
+.small { font-size: 11px; color: var(--dim); margin: 8px 0 0; } /* tiny print */
+.center { text-align: center; justify-content: center; }  /* centred */
+
+/* ================= BUTTONS ================= */
+.btn {                                                    /* every button */
+  font: 13px/1 var(--head); letter-spacing: .12em; text-transform: uppercase; /* pixel caps */
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; /* centred label */
+  min-height: 52px; padding: 0 18px; border: 0; border-radius: 0; cursor: pointer; /* chunky and square */
+  text-decoration: none; user-select: none; -webkit-user-select: none; /* links look like buttons too */
+  transition: transform .12s, box-shadow .12s, background-color .2s, opacity .2s; /* press feel */
+  touch-action: manipulation;                             /* no double-tap zoom */
+}                                                         /* end btn */
+.btn-pink { background: var(--pink); color: var(--cream); box-shadow: 0 4px 0 var(--pink-dark); } /* the pink button with its 4px shadow */
+@media (hover: hover) { .btn-pink:hover { background: #f04479; }                  } /* (hover devices only) a touch brighter */
+.btn-pink:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--pink-dark); } /* presses down 2px */
+.btn-ghost { background: var(--panel); color: var(--cream); border: 1px solid var(--line); box-shadow: 0 4px 0 #050304; } /* the quiet button */
+@media (hover: hover) { .btn-ghost:hover { border-color: var(--blush); }          } /* (hover devices only) hover outline */
+.btn-ghost:active { transform: translateY(2px); box-shadow: 0 2px 0 #050304; } /* presses down 2px */
+.btn-text { background: none; color: var(--blush); min-height: 40px; padding: 0 4px; font-size: 11px; } /* a text link button */
+.btn:disabled { opacity: .3; cursor: default; }           /* disabled */
+.btn.dim { opacity: .55; }                                /* "not yet" look (still tappable, explains why) */
+.wide { width: 100%; }                                    /* full-width */
+
+.pulse { position: relative; animation: beat 1.6s ease-in-out infinite; } /* heartbeat on BUILD */
+.pulse::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--pink); animation: ring 1.6s ease-out infinite; pointer-events: none; } /* the ripple ring */
+@keyframes beat { 0%, 40%, 100% { transform: scale(1); } 12% { transform: scale(1.05); } 24% { transform: scale(.98); } 32% { transform: scale(1.04); } } /* lub-dub */
+@keyframes ring { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(1.03, 1.45); opacity: 0; } } /* ripple out (stays inside the column) */
+.pulse:active { animation: none; transform: translateY(2px); } /* pressing stops the beat */
+
+/* ================= MARQUEE ================= */
+.marquee { overflow: hidden; margin: 0 calc(var(--gut) * -1); white-space: nowrap; font-family: var(--head); } /* full-bleed band inside the column */
+.marquee-track { display: inline-flex; animation: marq linear infinite; will-change: transform; } /* the sliding strip */
+.marquee-track.rev { animation-direction: reverse; }      /* slides the other way */
+.marquee-track span { padding-right: .5em; }              /* gap between copies */
+@keyframes marq { from { transform: translateX(0); } to { transform: translateX(-50%); } } /* one copy's width, then loop */
+.marquee-pink { background: var(--pink); color: var(--cream); font-size: 22px; padding: 12px 0; transform: rotate(-2deg); margin-top: 14px; margin-bottom: 14px; } /* pink band, tilted */
+.marquee-cream { background: var(--cream); color: var(--ink); font-size: 20px; padding: 11px 0; transform: rotate(1.5deg); margin-top: 26px; margin-bottom: 6px; } /* cream band, tilted the other way */
+.marquee-thin { color: var(--blush); font-size: 10px; letter-spacing: .2em; padding: 9px 0; border-bottom: 1px dashed var(--line); } /* thin band on Done */
+
+/* ================= LANDING ================= */
+.landing { overflow: hidden; }                            /* parallax layers may poke out */
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 16px 0 6px; font-family: var(--head); } /* brand bar */
+.logo { font-size: 18px; letter-spacing: .1em; }          /* wordmark */
+.logo b { color: var(--pink); margin-left: 6px; font-weight: 400; } /* the flower mark */
+.by { font-size: 9px; color: var(--dim); letter-spacing: .16em; } /* studio name */
+.para { will-change: transform; }                         /* parallax layers */
+.para-back { position: absolute; inset: 0; transform: translate3d(calc(var(--mx, 0) * 22px), calc(var(--sy, 0) * -0.35px + var(--my, 0) * 14px), 0); pointer-events: none; } /* far: petals move most */
+.para-mid { transform: translate3d(calc(var(--mx, 0) * -10px), calc(var(--sy, 0) * 0.18px + var(--my, 0) * -8px), 0); } /* mid: the bouquet drifts the other way */
+.hero { position: relative; height: min(84vw, 370px); margin: -6px calc(var(--gut) * -1) 0; } /* the bouquet stage */
+.hero .bq { position: absolute; inset: 0; width: 100%; height: 100%; } /* canvas fills it */
+.hero-glow { position: absolute; inset: 12% 10%; background: radial-gradient(closest-side, rgba(232, 51, 107, .22), transparent); filter: blur(6px); } /* soft glow behind */
+.hint { position: absolute; right: var(--gut); bottom: 6px; font-size: 10px; color: var(--dim); } /* gesture hint */
+.cta { display: grid; gap: 12px; justify-items: start; margin: 18px 0 6px; } /* the BUILD area */
+.build { width: 100%; min-height: 66px; font-size: 22px; letter-spacing: .18em; } /* the big BUILD button */
+.how { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 8px; } /* the five steps */
+.how li { border: 1px solid var(--line); padding: 6px 9px; font-size: 11px; color: var(--dim); background: var(--panel); } /* one step chip */
+.how b { color: var(--pink); font-family: var(--head); font-weight: 400; margin-right: 4px; } /* its number */
+.foot { margin-top: 26px; font-size: 10px; color: var(--dim); letter-spacing: .06em; } /* footer */
+
+/* ================= PETALS ================= */
+.petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; } /* behind everything */
+.petals.soft { opacity: .55; position: fixed; left: 50%; width: min(100%, var(--col)); transform: translateX(-50%); } /* fainter, pinned, on other screens */
+.petal {                                                  /* one pixel petal: a 3x3-ish shape made from box-shadows */
+  position: absolute; top: -20px; width: var(--px); height: var(--px); /* one pixel of the petal */
+  background: var(--c);                                   /* its colour */
+  box-shadow: var(--px) 0 var(--c), 0 var(--px) var(--c), calc(var(--px) * 2) var(--px) var(--c), var(--px) calc(var(--px) * 2) var(--c), var(--px) var(--px) rgba(255, 255, 255, .5); /* the petal shape with a shine */
+  animation: fall linear infinite;                        /* drifting down */
+  opacity: .8;                                            /* a little see-through */
+}                                                         /* end petal */
+@keyframes fall { from { transform: translate3d(0, -5vh, 0) rotate(0); } 50% { transform: translate3d(var(--sway), 55vh, 0) rotate(calc(var(--spin) / 2)); } to { transform: translate3d(0, 115vh, 0) rotate(var(--spin)); } } /* fall, sway and spin */
+
+/* ================= BUILDER ================= */
+.builder { padding-bottom: 104px; display: flex; flex-direction: column; } /* room for the pinned dock; a column on phones */
+.builder .side { display: contents; }                     /* phones: the side wrapper doesn't exist for layout */
+.builder .pips { order: 0; } .builder .stage-main { order: 1; } .builder .panel { order: 2; } .builder .dock { order: 3; } /* pips, preview, options, dock */
+.stage-main.later { display: none; }                      /* phones: no top preview on the note and review steps */
+.pips { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 14px 0 10px; margin: 0 calc(var(--gut) * -1); padding-left: var(--gut); padding-right: var(--gut); background: linear-gradient(var(--ink) 70%, rgba(11, 7, 9, 0)); } /* five pips, stuck to the top */
+.pip { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; } /* a pip button */
+.pip:disabled { cursor: default; }                        /* current / future pips aren't tappable */
+.pip i { display: block; height: 6px; background: var(--line); transition: background-color .3s; } /* the pixel bar */
+.pip i { background-image: repeating-linear-gradient(90deg, transparent 0 5px, var(--ink) 5px 6px); background-blend-mode: normal; } /* stitched into segments */
+.pip.done i, .pip.now i { background-color: var(--pink); } /* filled */
+.pip.now i { animation: pipglow 1.4s ease-in-out infinite; } /* the current pip glows */
+@keyframes pipglow { 50% { opacity: .55; } }              /* soft pulse */
+.pip span { display: block; margin-top: 6px; font: 8px/1 var(--head); letter-spacing: .08em; color: var(--dim); white-space: nowrap; } /* its label */
+.pip.now span { color: var(--cream); }                    /* current label */
+.pip.done span { color: var(--blush); }                   /* finished label */
+.stage { position: relative; height: min(68vw, 300px); margin: 0 calc(var(--gut) * -1); } /* the big live preview */
+.stage .bq { position: absolute; inset: 0; width: 100%; height: 100%; } /* canvas fills it */
+.stage-tag { position: absolute; left: var(--gut); bottom: 8px; font-size: 10px; color: var(--dim); font-style: italic; } /* "the basket…" */
+.stage-review { height: min(100vw, 420px); margin-top: 4px; } /* the review bouquet is bigger */
+.panel { position: relative; z-index: 1; }                /* the options */
+.panel-in { animation: maskin .55s var(--ease) both; }    /* mask-wipe in from the right */
+.panel-in.back { animation-name: maskback; }              /* from the left when going back */
+@keyframes maskin { from { clip-path: inset(0 0 0 100%); transform: translateX(24px); } to { clip-path: inset(0 0 0 0); transform: none; } } /* reveal leftwards */
+@keyframes maskback { from { clip-path: inset(0 100% 0 0); transform: translateX(-24px); } to { clip-path: inset(0 0 0 0); transform: none; } } /* reveal rightwards */
+.stitchline { display: block; height: 2px; margin: 0 0 2px; background: repeating-linear-gradient(90deg, var(--pink) 0 8px, transparent 8px 13px); transform-origin: left; animation: stitch .7s var(--ease) .1s both; } /* a stitch line drawing across */
+.panel-in.back .stitchline { transform-origin: right; }   /* draws the other way when going back */
+@keyframes stitch { from { transform: scaleX(0); } to { transform: scaleX(1); } } /* draw across */
+
+.cards { display: grid; gap: 10px; }                      /* card grids */
+.cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* three across */
+.card {                                                   /* one choice card */
+  position: relative; display: flex; flex-direction: column; align-items: stretch; /* stacked */
+  min-width: 0; padding: 0 0 8px; background: var(--panel); border: 1px solid var(--line); /* panel */
+  cursor: pointer; text-align: center; color: var(--dim); /* text */
+  transition: border-color .2s, color .2s, transform .25s var(--spring), box-shadow .2s; /* hover */
+}                                                         /* end card */
+@media (hover: hover) { .card:hover { transform: translateY(-3px) rotate(-1deg); border-color: #4a3540; } } /* (hover devices only) tilt on hover */
+.card.on { border-color: var(--pink); color: var(--cream); box-shadow: 0 0 0 1px var(--pink), 0 8px 24px rgba(232, 51, 107, .18); } /* chosen */
+.card.pop { animation: pop .5s var(--spring); }           /* chosen: pop and tilt */
+.card.nope { animation: nope .4s ease-in-out; }           /* refused: shake */
+@keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.08) rotate(-3deg); } 70% { transform: scale(.98) rotate(1.5deg); } 100% { transform: none; } } /* pop + tilt */
+@keyframes nope { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } } /* shake */
+.card-art { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: #0e090b; } /* square preview */
+.card-art .bq, .card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; } /* preview fills it */
+.card-label { display: block; margin-top: 7px; padding: 0 4px; font: 9px/1.25 var(--head); letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; } /* the name */
+.card-sub { display: block; font-size: 10px; color: var(--dim); } /* second line */
+.card-tick { position: absolute; top: 6px; right: 6px; width: 12px; height: 12px; background: var(--pink); opacity: 0; transform: scale(.4); transition: opacity .2s, transform .3s var(--spring); box-shadow: inset 0 0 0 3px var(--pink), inset 0 0 0 6px var(--cream); } /* a pixel tick */
+.card.on .card-tick { opacity: 1; transform: none; }      /* shown when chosen */
+.baby-art { position: absolute; inset: 22%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; } /* a pixel puff */
+.baby-art i { background: var(--cream); opacity: .2; }    /* each blossom */
+.baby-art i:nth-child(odd) { opacity: .85; }              /* half are bright */
+.baby-art i:nth-child(3n) { opacity: .5; }                /* some mid */
+.card-baby.on .baby-art i { background: #fffaf0; }        /* brighter when on */
+
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }  /* colour swatches */
+.swatch { width: 38px; height: 38px; padding: 0; border: 2px solid var(--ink); background: var(--sw); box-shadow: 0 0 0 1px var(--line); cursor: pointer; transition: transform .2s var(--spring), box-shadow .2s; } /* one swatch */
+@media (hover: hover) { .swatch:hover { transform: translateY(-2px); }            } /* (hover devices only) lift */
+.swatch.on { box-shadow: 0 0 0 2px var(--cream), 0 0 0 4px var(--pink); transform: scale(1.06); } /* chosen */
+
+.form { display: grid; gap: 14px; margin-top: 6px; }      /* the note fields */
+.field { display: grid; gap: 7px; }                       /* one field */
+.field > span { font: 10px/1 var(--head); letter-spacing: .16em; color: var(--dim); } /* its label */
+.field input, .field textarea { width: 100%; background: var(--panel); border: 1px solid var(--line); padding: 14px; font-size: 16px; color: var(--cream); border-radius: 0; resize: none; transition: border-color .2s; } /* inputs (16px stops iOS zooming) */
+.field input:focus, .field textarea:focus { outline: none; border-color: var(--pink); } /* focus */
+.field.missing input { border-color: var(--pink); animation: nope .4s; } /* a required name is missing */
+.field.missing > span { color: var(--pink); }             /* its label too */
+.counter { margin: -6px 0 0; text-align: right; font-size: 11px; color: var(--dim); } /* 000 / 160 */
+.counter b { display: inline-block; color: var(--cream); font-weight: 400; animation: tick .25s var(--spring); } /* the number ticks on change */
+.counter.full b { color: var(--pink); }                   /* at the limit */
+@keyframes tick { from { transform: translateY(-5px) scale(1.2); } to { transform: none; } } /* a little hop */
+
+.note { position: relative; z-index: 1; background: var(--panel); border: 1px solid var(--line); padding: 16px 16px 14px; margin-top: 8px; } /* the message card */
+.note::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: repeating-linear-gradient(90deg, var(--pink) 0 8px, transparent 8px 13px); } /* stitched top edge */
+.note-to { font: 10px/1 var(--head); letter-spacing: .16em; color: var(--blush); margin: 0 0 10px; } /* FOR NAME */
+.note-msg { font-size: 15px; line-height: 1.6; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.6em; } /* the message */
+.note-from { margin: 12px 0 0; color: var(--blush); font-size: 12px; } /* — FROM */
+
+.dock { position: fixed; z-index: 6; left: 50%; bottom: 0; width: min(100%, var(--col)); transform: translateX(-50%); display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 14px var(--gut) calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(11, 7, 9, 0), var(--ink) 34%); } /* Back + Next pinned to the bottom */
+.dock .btn { min-height: 56px; }                          /* big thumbs */
+.next.done { font-size: 16px; animation: beat 1.6s ease-in-out infinite; } /* DONE beats too */
+
+/* ================= DONE ================= */
+.done { text-align: left; }                               /* done screen */
+.done-box { height: 170px; margin: 0 calc(var(--gut) * -1); } /* the wrapped box */
+.done-box .giftbox { width: 100%; height: 100%; }         /* canvas fills it */
+.linkbox { position: relative; background: var(--panel); border: 1px solid var(--line); padding: 14px; overflow: hidden; } /* the link box */
+.link { display: block; font: 12px/1.5 var(--body); color: var(--blush); word-break: break-all; user-select: all; -webkit-user-select: all; max-height: 7.5em; overflow-y: auto; } /* the full link, tap to select */
+.stitchrun { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: repeating-linear-gradient(90deg, var(--pink) 0 8px, transparent 8px 13px); transform: scaleX(0); transform-origin: left; } /* the stitch line under the link */
+.linkbox.copied .stitchrun { animation: stitchrun .9s var(--ease) both; } /* copied: it runs across */
+@keyframes stitchrun { 0% { transform: scaleX(0); } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: .5; } } /* run across, then rest */
+.actions { display: grid; gap: 12px; margin-top: 18px; }  /* the button stack */
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } /* two side by side */
+.row2 .btn { padding: 0 8px; font-size: 11px; }           /* tighter labels */
+
+/* ================= RECEIVER ================= */
+.receiver { display: flex; flex-direction: column; padding-top: 26px; } /* receiver screen */
+.back-link { align-self: flex-start; margin: -14px 0 0 -4px; } /* sender preview: back to the link */
+.recv-stage { position: relative; height: min(112vw, 460px); margin: 0 calc(var(--gut) * -1); } /* box and bouquet share this */
+.recv-bq { position: absolute; inset: 0; opacity: 0; }    /* hidden until the burst */
+.recv-bq.show { opacity: 1; }                             /* revealed instantly; the stitches do the animating */
+.recv-bq .bq { width: 100%; height: 100%; }               /* canvas fills it */
+.box-btn { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; } /* the whole box is a button */
+.box-btn .giftbox { width: 100%; height: 100%; }          /* canvas fills it */
+.tap { font: 14px/1 var(--head); letter-spacing: .22em; color: var(--pink); margin: 4px 0 0; text-align: center; } /* TAP TO UNWRAP */
+.blink { animation: blink 1.2s steps(1) infinite; }       /* blinks */
+@keyframes blink { 50% { opacity: .2; } }                 /* on / off */
+.note-recv { margin-top: -18px; animation: up .5s var(--ease) both; } /* tuck the note under the bouquet; it rises in when typing starts */
+.caret { display: inline-block; width: .6em; height: 1.1em; vertical-align: -.2em; margin-left: 2px; background: var(--pink); animation: blink .8s steps(1) infinite; } /* typing caret */
+.caret.off { opacity: 0; animation: none; }               /* gone when finished */
+.note-from { opacity: 1; }                                /* the signature */
+.note-recv .note-from { opacity: 0; transform: translateY(6px); transition: opacity .5s, transform .5s var(--ease); } /* hidden until typed */
+.note-recv .note-from.in { opacity: 1; transform: none; } /* revealed */
+.actions.in { animation: up .6s var(--ease) both; }       /* SEND ONE BACK rises in */
+@keyframes up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } } /* rise */
+
+/* ================= OVERLAYS ================= */
+.fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; image-rendering: pixelated; } /* sparkles + confetti */
+.wipe { position: fixed; inset: 0; z-index: 50; display: grid; pointer-events: all; } /* the pixel-grid wipe */
+.wipe i { aspect-ratio: 1; transform: scale(0); }         /* each stitch starts invisible */
+.wipe.cover i { animation: wcover var(--cell) var(--ease) var(--d) both; } /* stitches pop in diagonally */
+.wipe.reveal i { transform: scale(1.02); animation: wreveal var(--cell) var(--ease) var(--d) both; } /* then pop out */
+@keyframes wcover { from { transform: scale(0) rotate(45deg); } to { transform: scale(1.02); } } /* in */
+@keyframes wreveal { from { transform: scale(1.02); } to { transform: scale(0) rotate(-45deg); } } /* out */
+.toast { position: fixed; z-index: 60; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; max-width: calc(100vw - 36px); padding: 12px 16px; background: var(--cream); color: var(--ink); font: 11px/1.3 var(--head); letter-spacing: .1em; box-shadow: 0 4px 0 var(--pink); pointer-events: none; transition: opacity .25s, transform .3s var(--spring); text-align: center; } /* the toast */
+.toast.show { opacity: 1; transform: translate(-50%, 0); } /* shown */
+
+/* ================= PROGRESSIVE ENHANCEMENT ================= */
+.js:not(.js-timeout) .boot { opacity: 0; animation: up .4s 1s both; } /* the loading line only appears if the app is slow */
+
+
+
+/* ================= SHORT PHONES (e.g. 360x640, iPhone SE) ================= */
+@media (max-width: 699px) and (max-height: 720px) {       /* small screens: keep the important bits above the fold */
+  .stage { height: min(58vw, 230px); }                    /* smaller live preview */
+  .hero { height: min(74vw, 290px); }                     /* smaller landing bouquet */
+  .recv-stage { height: min(92vw, 360px); }               /* smaller receiver stage */
+  .mega { font-size: min(12.5vw, 56px); }                 /* slightly smaller headline */
+  .done-box { height: 130px; }                            /* smaller wrapped box */
+}                                                         /* end short phones */
+
+/* ================= PORTRAIT TABLETS ================= */
+@media (min-width: 600px) and (max-width: 959px) and (orientation: portrait) { /* a wider single column */
+  :root { --col: 580px; --gut: 28px; }                    /* wider column, roomier gutter */
+  .mega { font-size: 76px; }                              /* bigger landing headline */
+  .step-title { font-size: 56px; }                        /* bigger step headlines */
+  .stage { height: 380px; }                               /* bigger live preview */
+  .hero { height: 480px; }                                /* bigger landing bouquet */
+  .recv-stage { height: 560px; }                          /* bigger receiver stage */
+}                                                         /* end portrait tablets */
+
+/* ================= DESKTOP + LANDSCAPE (two columns) ================= */
+@media (min-width: 960px), (min-width: 700px) and (orientation: landscape) { /* wide screens use the space */
+  :root { --gut: 36px; }                                  /* roomier gutter */
+  .app { max-width: 1280px; }                             /* a wide stage instead of a phone column */
+  .petals.soft { width: min(100%, 1280px); }              /* petals cover the wide stage */
+  .screen { padding-bottom: 36px; }                       /* breathing room */
+
+  .landing {                                              /* landing: headline left, bouquet right */
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: center; /* two columns */
+    grid-template-areas: "top top" "mega hero" "cta hero" "mq1 mq1" "mq2 mq2" "how foot"; /* where everything goes */
+  }                                                       /* end landing grid */
+  .landing .topbar { grid-area: top; padding-top: 24px; } /* brand bar across the top */
+  .landing .mega { grid-area: mega; font-size: min(6.4vw, 92px); align-self: end; margin: 24px 0 18px; } /* the headline */
+  .landing .hero { grid-area: hero; height: min(78svh, 660px); margin: 0; } /* the big bouquet */
+  .landing .cta { grid-area: cta; align-self: start; margin: 0; } /* BUILD under the headline */
+  .landing .build { max-width: 440px; }                   /* not a mile wide */
+  .landing .marquee-pink { grid-area: mq1; margin-top: 30px; } /* band one, full width */
+  .landing .marquee-cream { grid-area: mq2; }             /* band two, full width */
+  .landing .how { grid-area: how; align-self: end; }      /* the steps */
+  .landing .foot { grid-area: foot; text-align: right; align-self: end; } /* footer, right */
+
+  .builder {                                              /* builder: sticky bouquet left, controls right */
+    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(380px, 1fr); column-gap: 44px; /* two columns */
+    align-items: start; padding-bottom: 0;                /* the dock is inside the column now */
+  }                                                       /* end builder grid */
+  .builder .side { grid-column: 2; grid-row: 1; order: 0; display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; } /* the controls column (right) */
+  .builder .stage-main, .builder .stage-main.later { grid-column: 1; grid-row: 1; order: 0; display: block; position: sticky; top: 0; height: 100vh; height: 100svh; margin: 0 0 0 calc(var(--gut) * -1); } /* the bouquet stays in view while you scroll the options */
+  .builder .stage-main::after { content: ''; position: absolute; top: 10%; bottom: 10%; right: -22px; border-right: 1px dashed var(--line); } /* a stitched divider */
+  .builder .stage-tag { left: var(--gut); bottom: 22px; font-size: 12px; } /* label lower left */
+  .builder .pips { margin: 0; padding: 22px 0 12px; background: var(--ink); } /* pips at the top of the column, solid so options scroll under cleanly */
+  .builder .panel { flex: 1; }                            /* options fill the column */
+  .builder .stage-review { display: none; }               /* the left bouquet is the review on wide screens */
+  .builder .dock { position: sticky; left: auto; bottom: 0; transform: none; width: auto; margin-top: auto; padding: 18px 0 22px; } /* Back / Next at the bottom of the column */
+  .step-title { font-size: min(4.4vw, 60px); }            /* step headlines */
+
+  .done {                                                 /* done: headline + box left, link + actions right */
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 56px; align-content: start; /* two columns */
+    grid-template-areas: "marq marq" "kick label" "mega link" "mega small" "box actions"; /* where everything goes */
+  }                                                       /* end done grid */
+  .done .marquee-thin { grid-area: marq; margin-bottom: 26px; } /* the thin band */
+  .done > .kicker { grid-area: kick; }                    /* who it's for */
+  .done .mega-done { grid-area: mega; font-size: min(6vw, 88px); align-self: start; } /* the headline */
+  .done .done-box { grid-area: box; height: 300px; margin: 0; } /* the box */
+  .done > .label { grid-area: label; }                    /* link label */
+  .done .linkbox { grid-area: link; align-self: start; }  /* the link */
+  .done > .small { grid-area: small; }                    /* character count */
+  .done .actions { grid-area: actions; align-self: start; } /* the buttons */
+
+  .receiver {                                             /* receiver: the gift left, the words right */
+    display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 48px; padding-top: 0; /* two columns */
+    grid-template-rows: 1fr auto auto auto auto auto 1fr; /* centre the words vertically */
+    grid-template-areas: "stage ." "stage back" "stage kick" "stage mega" "stage tap" "stage note" "stage act"; /* where everything goes */
+  }                                                       /* end receiver grid */
+  .receiver .recv-stage { grid-area: stage; align-self: center; height: min(90svh, 760px); margin: 0 0 0 calc(var(--gut) * -1); } /* the big stage */
+  .receiver .back-link { grid-area: back; margin: 0; }    /* back to your link */
+  .receiver .kicker { grid-area: kick; }                  /* From X · Something for Y */
+  .receiver .mega-recv { grid-area: mega; font-size: min(5.6vw, 80px); margin: 8px 0 18px; } /* the headline */
+  .receiver .tap { grid-area: tap; }                      /* TAP TO UNWRAP */
+  .receiver .note-recv { grid-area: note; margin-top: 0; } /* the message */
+  .receiver .actions { grid-area: act; align-self: start; } /* SEND ONE BACK (normal height, not stretched to the row) */
+  .receiver > *:not(.recv-stage) { align-self: start; }   /* the words never stretch; the empty top/bottom rows centre them */
+  .receiver .back-link { align-self: end; }               /* sits just above the kicker */
+  .receiver .center { text-align: left; justify-content: flex-start; } /* left-aligned beside the gift */
+  .receiver .tap { text-align: left; }                    /* left-aligned */
+  .toast { bottom: 40px; }                                /* no dock to clear */
+}                                                         /* end wide screens */
+
+/* ================= LANDSCAPE PHONES (short and wide) ================= */
+@media (orientation: landscape) and (max-height: 560px) { /* e.g. a phone on its side */
+  .landing .mega { font-size: min(7vw, 52px); }           /* fit the headline */
+  .builder .stage-main, .builder .stage-main.later { height: 100vh; } /* the preview fills the height */
+  .builder .card-label { font-size: 8px; }                /* tighter labels */
+  .builder .pips { padding: 10px 0 6px; }                 /* slimmer pips */
+  .builder .pip span { display: none; }                   /* bars only: the step title says where you are */
+  .builder .dock { padding: 8px 0 10px; }                 /* slimmer dock */
+  .builder .dock .btn { min-height: 44px; }               /* still a comfortable tap target */
+  .step-title { font-size: min(4vw, 34px); }              /* fit the headline */
+  .builder .sub { margin-bottom: 8px; }                   /* tighter help line */
+  .receiver .recv-stage { height: 92vh; }                 /* the gift fills the height */
+  .receiver .mega-recv { font-size: min(5vw, 44px); }     /* fit the headline */
+  .done .done-box { height: 180px; }                      /* smaller box */
+}                                                         /* end landscape phones */
+
+/* ================= REDUCED MOTION ================= */
+@media (prefers-reduced-motion: reduce) {                 /* everything calm */
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } /* no motion */
+  .marquee-track { animation: none !important; }          /* marquees stop */
+  .petals { display: none; }                              /* no drifting */
+  .blink, .caret { animation: none !important; }          /* no blinking */
+  .para { transform: none !important; }                   /* no parallax */
+}                                                         /* end reduced motion */

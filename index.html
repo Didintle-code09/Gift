@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Gifted: build a bouquet for your loved one -->
+<html lang="en">
+<!-- page language is English -->
+<head>
+  <!-- allow emoji and accents -->
+  <meta charset="utf-8" />
+  <!-- phone-first viewport; viewport-fit covers the notch area -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <!-- browser chrome colour matches the ink background -->
+  <meta name="theme-color" content="#0b0709" />
+  <!-- what link previews show -->
+  <meta name="description" content="Build a 3D cross-stitch bouquet for your loved one and send it as one link. Flowers that never wilt." />
+  <!-- link preview title -->
+  <meta property="og:title" content="Gifted · a bouquet that never wilts" />
+  <!-- link preview text -->
+  <meta property="og:description" content="Someone built you a bouquet. Tap to unwrap it." />
+  <!-- tab title -->
+  <title>Gifted · flowers that never wilt</title>
+  <!-- a pixel gift-box favicon, drawn inline so there is no extra file -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%230b0709'/%3E%3Crect x='1' y='3' width='6' height='4' fill='%23e8336b'/%3E%3Crect x='0' y='2' width='8' height='1' fill='%23ff8fb8'/%3E%3Crect x='3.5' y='2' width='1' height='5' fill='%23f6eee6'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%23f6eee6'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%23f6eee6'/%3E%3C/svg%3E" />
+  <!-- mark that JS runs, so hide-before-reveal styles apply only when it does -->
+  <script>document.documentElement.classList.add('js'); setTimeout(function () { document.documentElement.classList.add('js-timeout'); }, 4000);</script>
+</head>
+<!-- the page -->
+<body>
+  <!-- React mounts here; the noscript-style fallback text shows if JS never runs -->
+  <div id="root"><p class="boot">GIFTED · loading your bouquet…</p></div>
+  <!-- the app entry point -->
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+<!-- end of page -->
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "gifted",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Build a 3D cross-stitch pixel bouquet for your loved one and send it as one link. By Moratamotho Devs.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.1.1",
+    "@fontsource/silkscreen": "^5.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "1.63.0",
+    "vite": "^5.4.11",
+    "vite-plugin-singlefile": "^2.0.3"
+  }
+}

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"> <!-- text encoding -->
+<meta name="viewport" content="width=device-width, initial-scale=1"> <!-- phone-friendly scaling -->
+<title>Gifted: design mockup</title> <!-- tab title -->
+<style>
+@font-face { font-family: "Silk"; src: url(data:font/woff2;base64,__SILK__) format("woff2"); } /* pixel display font */
+@font-face { font-family: "Mono"; src: url(data:font/woff2;base64,__MONO__) format("woff2"); } /* mono body font */
+@font-face { font-family: "Mono"; font-weight: 700; src: url(data:font/woff2;base64,__MONOB__) format("woff2"); } /* bold mono */
+:root {                                   /* design tokens */
+  --ink: #0b0709;                         /* near-black background */
+  --panel: #171014;                       /* raised surface */
+  --line: #2c1f26;                        /* hairline borders */
+  --pink: #e8336b;                        /* primary accent */
+  --blush: #ff8fb8;                       /* soft accent */
+  --cream: #f6eee6;                       /* main text */
+  --dim: #9a8790;                         /* secondary text */
+}                                         /* end tokens */
+* { box-sizing: border-box; margin: 0; padding: 0; } /* reset */
+body { background: #050304; color: var(--cream); font-family: Mono, monospace; padding: 28px 0 40px; } /* page */
+h1.page { font-family: Silk; font-size: 28px; padding: 0 24px; letter-spacing: .02em; } /* page heading */
+p.lede { color: var(--dim); font-size: 13px; padding: 6px 24px 22px; max-width: 640px; line-height: 1.6; } /* intro text */
+.row { display: flex; gap: 22px; overflow-x: auto; padding: 0 24px 16px; scroll-snap-type: x mandatory; } /* scrollable strip of phones */
+.group { font-family: Silk; color: var(--blush); font-size: 13px; padding: 18px 24px 10px; letter-spacing: .08em; } /* section label */
+.phone { height: 620px; background: var(--ink); border: 1px solid var(--line); border-radius: 34px; position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 46px 20px 22px; } /* phone frame */
+.phone::before { content: ""; position: absolute; top: 12px; left: 50%; width: 86px; height: 22px; margin-left: -43px; background: #000; border-radius: 12px; } /* the notch */
+.cap { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--dim); } /* caption under each phone */
+.wrap { flex: 0 0 300px; position: relative; padding-bottom: 30px; scroll-snap-align: start; } /* phone plus caption */
+.steps { display: flex; gap: 6px; margin-bottom: 18px; } /* progress pips */
+.steps i { flex: 1; height: 4px; background: var(--line); } /* an empty pip */
+.steps i.on { background: var(--pink); } /* a done pip */
+.k { font-size: 10px; color: var(--blush); letter-spacing: .14em; } /* small step label */
+.t { font-family: Silk; font-size: 24px; line-height: 1.05; margin: 6px 0 14px; } /* screen title */
+.stage { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; min-height: 0; } /* centre art area */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; } /* chip row */
+.chip { font-size: 11px; padding: 6px 9px; border: 1px solid var(--line); color: var(--dim); } /* unselected chip */
+.chip.on { border-color: var(--pink); color: var(--cream); background: #2a0f1a; } /* selected chip */
+.sw { display: flex; gap: 6px; margin: 8px 0; } /* swatch row */
+.sw b { width: 22px; height: 22px; display: block; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); } /* a colour swatch */
+.sw b.on { outline: 2px solid var(--cream); outline-offset: 2px; } /* selected swatch */
+.lbl { font-size: 10px; color: var(--dim); letter-spacing: .1em; margin-top: 6px; } /* field label */
+.btn { font-family: Silk; font-size: 15px; text-align: center; padding: 14px; background: var(--pink); color: #fff; margin-top: 12px; box-shadow: 0 4px 0 #8f1640; } /* primary button */
+.btn.ghost { background: transparent; border: 1px solid var(--line); box-shadow: none; color: var(--cream); } /* secondary button */
+.field { border: 1px solid var(--line); background: var(--panel); padding: 10px; font-size: 13px; margin-top: 4px; } /* input look */
+.field.big { height: 120px; line-height: 1.55; } /* textarea look */
+.count { text-align: right; font-size: 10px; color: var(--dim); margin-top: 4px; } /* character counter */
+img { mix-blend-mode: lighten; } /* hide the still's black backdrop */
+canvas { image-rendering: pixelated; display: block; } /* crisp pixels */
+.card { background: var(--panel); border: 1px solid var(--line); padding: 14px; font-size: 13px; line-height: 1.6; margin-top: 10px; } /* message card */
+.card .from { color: var(--blush); font-size: 11px; margin-top: 8px; } /0* signature line */
+.foot { font-size: 10px; color: var(--dim); text-align: center; margin-top: 10px; } /* small footer */
+.hint { font-family: Silk; color: var(--blush); text-align: center; font-size: 14px; animation: blink 1.2s steps(2) infinite; } /* tap prompt */
+@keyframes blink { 50% { opacity: .2; } } /* blinking prompt */
+.link { font-size: 11px; color: var(--blush); word-break: break-all; } /* link text */
+.flw { display: flex; gap: 5px; margin: 6px 0 4px; } /* row of flower cards */
+.fc { flex: 1; border: 1px solid var(--line); background: var(--panel); text-align: center; padding: 3px 2px 5px; } /* one flower card */
+.fc img { width: 100%; display: block; mix-blend-mode: normal; } /* flower thumbnail */
+.fc span { font-size: 8.5px; color: var(--dim); display: block; margin-top: 3px; line-height: 1.1; } /* flower name */
+.fc.on { border-color: var(--pink); background: #2a0f1a; } /* chosen card */
+.fc.on span { color: var(--cream); } /* chosen name */
+</style>
+</head>
+<body>
+<h1 class="page">GIFTED 🎁</h1> <!-- product name -->
+<p class="lede">A gift that never wilts. Pick flowers, knit a sweater, choose a pet to wear it, write a note, and send one link. Swipe the phones sideways. Design mockup for Moratamotho Devs.</p> <!-- intro -->
+
+<div class="group">SENDER · BUILD THE GIFT</div> <!-- first section -->
+<div class="row"> <!-- sender screens -->
+  <div class="wrap"><div class="phone"> <!-- screen 1: flowers -->
+    <div class="steps"><i class="on"></i><i></i><i></i><i></i></div> <!-- step 1 of 4 -->
+    <div class="k">STEP 01</div><div class="t">Pick the<br>flowers</div> <!-- heading -->
+    <div class="stage"><img src="data:image/png;base64,__BQ__" style="width:170px" alt="bouquet"></div> <!-- live bouquet preview, rebuilds on every change -->
+    <div class="lbl">FLOWERS · MIX UP TO 3</div> <!-- flower label -->
+    <div class="flw"> <!-- flower cards -->
+      <div class="fc on"><img src="data:image/png;base64,__T_lily__" alt=""><span>Lilies</span></div> <!-- lilies, chosen -->
+      <div class="fc on"><img src="data:image/png;base64,__T_rose__" alt=""><span>Roses</span></div> <!-- roses, chosen -->
+      <div class="fc"><img src="data:image/png;base64,__T_tulip__" alt=""><span>Tulips</span></div> <!-- tulips -->
+      <div class="fc"><img src="data:image/png;base64,__T_daisy__" alt=""><span>Daisies</span></div> <!-- daisies -->
+      <div class="fc"><img src="data:image/png;base64,__T_sunflower__" alt=""><span>Sun&shy;flowers</span></div> <!-- sunflowers -->
+    </div> <!-- end flower cards -->
+    <div class="lbl">COLOUR</div> <!-- palette label -->
+    <div class="sw" style="align-items:center"><b class="on" style="background:#d6387e"></b><b style="background:#ff9abc"></b><b style="background:#b61630"></b><b style="background:#f6c03a"></b><b style="background:#9c6ad6"></b><b style="background:#f4f0e8"></b><span class="chip" style="margin-left:auto;font-size:10px">+ Baby's breath</span></div> <!-- palettes and filler toggle -->
+    <div class="btn">NEXT →</div> <!-- continue -->
+  </div><div class="cap">01 · choose flowers, it rebuilds live</div></div> <!-- caption -->
+
+  <div class="wrap"><div class="phone"> <!-- screen 2: sweater -->
+    <div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div> <!-- step 2 of 4 -->
+    <div class="k">STEP 02</div><div class="t">Knit a<br>sweater</div> <!-- heading -->
+    <div class="stage"><canvas id="knit" width="240" height="192"></canvas></div> <!-- big knit swatch -->
+    <div class="chips"><span class="chip">Stripes</span><span class="chip">Zigzag</span><span class="chip on">Hearts</span><span class="chip">Snow</span><span class="chip">Checks</span></div> <!-- patterns -->
+    <div class="lbl">MAIN · ACCENT</div> <!-- yarn label -->
+    <div class="sw"><b class="on" style="background:#e8336b"></b><b style="background:#c0392b"></b><b style="background:#2e8b57"></b><b style="background:#1a1012"></b><span style="width:10px"></span><b class="on" style="background:#ffffff"></b><b style="background:#f2c14e"></b></div> <!-- yarn swatches -->
+    <div class="btn">NEXT →</div> <!-- continue -->
+  </div><div class="cap">02 · swatch knits row by row</div></div> <!-- caption -->
+
+  <div class="wrap"><div class="phone"> <!-- screen 3: pet -->
+    <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div> <!-- step 3 of 4 -->
+    <div class="k">STEP 03</div><div class="t">Who's wearing<br>it?</div> <!-- heading -->
+    <div class="stage" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:center"> <!-- pet grid -->
+      <div class="field" style="border-color:var(--pink);text-align:center"><canvas class="pet" data-pet="puppy" width="80" height="80" style="margin:auto"></canvas><div class="k" style="margin-top:6px">PUPPY</div></div> <!-- puppy, selected -->
+      <div class="field" style="text-align:center"><canvas class="pet" data-pet="kitten" width="80" height="80" style="margin:auto"></canvas><div class="k" style="margin-top:6px;color:var(--dim)">KITTEN</div></div> <!-- kitten -->
+      <div class="field" style="text-align:center"><canvas class="pet" data-pet="bunny" width="80" height="80" style="margin:auto"></canvas><div class="k" style="margin-top:6px;color:var(--dim)">BUNNY</div></div> <!-- bunny -->
+      <div class="field" style="text-align:center"><canvas class="pet" data-pet="capybara" width="80" height="80" style="margin:auto"></canvas><div class="k" style="margin-top:6px;color:var(--dim)">CAPYBARA</div></div> <!-- capybara -->
+    </div> <!-- end pet grid -->
+    <div class="lbl">PET NAME (OPTIONAL)</div><div class="field">Biscuit</div> <!-- name the pet -->
+    <div class="btn">NEXT →</div> <!-- continue -->
+  </div><div class="cap">03 · every pet wears your sweater</div></div> <!-- caption -->
+
+  <div class="wrap"><div class="phone"> <!-- screen 4: note -->
+    <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div> <!-- step 4 of 4 -->
+    <div class="k">STEP 04</div><div class="t">Write a<br>note</div> <!-- heading -->
+    <div class="lbl">TO</div><div class="field">Your person</div> <!-- recipient -->
+    <div class="lbl">FROM</div><div class="field">Didintle</div> <!-- sender -->
+    <div class="lbl">MESSAGE</div><div class="field big">Flowers that never wilt, and a little guy to keep you company. Merry Christmas 🤍</div> <!-- message -->
+    <div class="count">92 / 160</div> <!-- counter -->
+    <div style="flex:1"></div> <!-- spacer -->
+    <div class="btn">WRAP IT 🎁</div> <!-- make the link -->
+  </div><div class="cap">04 · short note, emoji ok</div></div> <!-- caption -->
+
+  <div class="wrap"><div class="phone"> <!-- screen 5: share -->
+    <div class="k">DONE</div><div class="t">It's<br>wrapped.</div> <!-- heading -->
+    <div class="stage"><canvas class="box" width="160" height="160"></canvas></div> <!-- wrapped gift box -->
+    <div class="lbl">YOUR GIFT LINK</div><div class="field link">moratamothodevs.co.za/gift#eyJ2IjoxLCJ0byI6IllvdSIsInAiOiJwdXBweSJ9…</div> <!-- the link -->
+    <div class="btn">SEND ON WHATSAPP</div> <!-- whatsapp share -->
+    <div class="btn ghost">COPY LINK</div> <!-- copy -->
+    <div class="foot">the whole gift lives inside the link · no account</div> <!-- note -->
+  </div><div class="cap">05 · one link, opens anywhere</div></div> <!-- caption -->
+</div> <!-- end sender row -->
+
+<div class="group">RECEIVER · OPEN THE GIFT</div> <!-- second section -->
+<div class="row"> <!-- receiver screens -->
+  <div class="wrap"><div class="phone"> <!-- screen 6: closed box -->
+    <div class="k" style="text-align:center;margin-top:30px">FROM DIDINTLE</div> <!-- who sent it -->
+    <div class="t" style="text-align:center">Something for<br>you</div> <!-- heading -->
+    <div class="stage"><canvas class="box" width="200" height="200"></canvas></div> <!-- big gift box -->
+    <div class="hint">TAP TO UNWRAP</div> <!-- prompt -->
+    <div class="foot" style="margin-top:20px">gifted · moratamothodevs.co.za</div> <!-- footer -->
+  </div><div class="cap">06 · box wobbles, ribbon unties</div></div> <!-- caption -->
+
+  <div class="wrap"><div class="phone"> <!-- screen 7: opened -->
+    <div class="stage" style="flex-direction:column;justify-content:flex-start"> <!-- scene -->
+      <div style="position:relative;width:258px;height:260px"> <!-- bouquet + pet scene -->
+        <img src="data:image/png;base64,__BQ__" style="width:205px;position:absolute;left:0;top:0" alt="bouquet"> <!-- bouquet -->
+        <canvas class="pet" data-pet="puppy" width="96" height="96" style="position:absolute;right:0;bottom:0"></canvas> <!-- the pet beside the basket -->
+      </div> <!-- end scene -->
+    </div> <!-- end stage -->
+    <div class="card">Flowers that never wilt, and a little guy to keep you company. Merry Christmas 🤍<div class="from">— Didintle · Biscuit says hi</div></div> <!-- typed message -->
+    <div class="btn">SEND ONE BACK 💐</div> <!-- viral loop -->
+    <div class="foot">tap Biscuit · drag the flowers</div> <!-- interaction hint -->
+  </div><div class="cap">07 · bouquet spins, pet bounces</div></div> <!-- caption -->
+</div> <!-- end receiver row -->
+
+<script>
+__SPRITES__
+// draw a pet wearing the sweater onto a canvas
+function drawPet(cv, id, main, accent, pat) {            // canvas, pet id, sweater colours, pattern id
+  const p = PETS[id], g = cv.getContext("2d");           // pet data and drawing context
+  const s = Math.floor(cv.width / 16);                   // size of one pixel cell
+  p.grid.forEach((row, y) => [...row].forEach((ch, x) => { // walk every cell
+    if (ch === ".") return;                              // skip transparent cells
+    g.fillStyle = ch === "S" ? (PATTERNS[pat](x, y) ? accent : main) : p.colors[ch]; // pick the cell colour
+    g.fillRect(x * s, y * s, s - 1, s - 1);              // draw it with a 1px stitch gap
+  }));                                                   // end walk
+}                                                        // end drawPet
+// draw a big knitted swatch with V-shaped stitches
+function drawKnit(cv, main, accent, pat) {               // canvas, colours, pattern id
+  const g = cv.getContext("2d"), s = 12;                 // context and stitch size
+  for (let y = 0; y < cv.height / s; y++) for (let x = 0; x < cv.width / s; x++) { // every stitch
+    g.fillStyle = PATTERNS[pat](x, y) ? accent : main;   // stitch colour
+    g.beginPath();                                       // left leg of the V
+    g.moveTo(x*s+1, y*s); g.lineTo(x*s+s/2, y*s+s*.35); g.lineTo(x*s+s/2, y*s+s-1); g.lineTo(x*s+1, y*s+s*.6); // left leg shape
+    g.fill();                                            // fill left leg
+    g.beginPath();                                       // right leg of the V
+    g.moveTo(x*s+s-1, y*s); g.lineTo(x*s+s/2, y*s+s*.35); g.lineTo(x*s+s/2, y*s+s-1); g.lineTo(x*s+s-1, y*s+s*.6); // right leg shape
+    g.fill();                                            // fill right leg
+  }                                                      // end stitches
+}                                                        // end drawKnit
+// draw a pixel gift box with a ribbon and bow
+function drawBox(cv) {                                   // canvas
+  const g = cv.getContext("2d"), s = cv.width / 20;      // context and cell size
+  const px = (x, y, c) => { g.fillStyle = c; g.fillRect(x*s, y*s, s-1, s-1); }; // draw one cell
+  for (let y = 8; y < 19; y++) for (let x = 2; x < 18; x++) px(x, y, (x + y) % 2 ? "#e8336b" : "#d42a5f"); // box body, subtle check
+  for (let y = 6; y < 9; y++) for (let x = 1; x < 19; x++) px(x, y, "#ff5c8a"); // lid
+  for (let y = 6; y < 19; y++) { px(9, y, "#fff1f5"); px(10, y, "#ffd6e3"); } // vertical ribbon
+  for (let x = 1; x < 19; x++) px(x, 7, "#fff1f5");     // ribbon across the lid
+  [[6,3],[7,2],[8,3],[8,4],[7,5],[6,4],[7,4],[7,3]].forEach(([x,y]) => px(x, y, "#fff1f5")); // left bow loop
+  [[13,3],[12,2],[11,3],[11,4],[12,5],[13,4],[12,4],[12,3]].forEach(([x,y]) => px(x, y, "#fff1f5")); // right bow loop
+  [[9,4],[10,4],[9,5],[10,5]].forEach(([x,y]) => px(x, y, "#ffd6e3")); // bow knot
+}                                                        // end drawBox
+drawKnit(document.getElementById("knit"), "#e8336b", "#ffffff", "hearts"); // the swatch on screen 2
+document.querySelectorAll("canvas.pet").forEach(c => drawPet(c, c.dataset.pet, "#e8336b", "#ffffff", "hearts")); // every pet
+document.querySelectorAll("canvas.box").forEach(drawBox); // every gift box
+</script>
+</body>
+</html>

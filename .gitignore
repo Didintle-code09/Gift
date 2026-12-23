@@ -1,0 +1,6 @@
+# installed packages
+node_modules/
+# Vite's cache
+.vite/
+# logs
+*.log

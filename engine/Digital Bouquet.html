@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<!-- a modern HTML page -->
+<html lang="en">
+<!-- page language is English -->
+<head>
+<!-- settings and styles go in the head -->
+<meta charset="utf-8">
+<!-- allow special characters -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- fit the page to phone screens -->
+<title>Flowers That Never Wilt</title>
+<!-- tab title -->
+<style>
+/* black full-screen page with no scrollbars */
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+/* the canvas fills the whole screen and handles touch itself */
+canvas{display:block;width:100vw;height:100vh;height:100svh;touch-action:none;cursor:grab}
+/* little caption in the corner, terminal style */
+.tag{position:fixed;left:14px;bottom:18px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#e9e3ea;opacity:.9;pointer-events:none}
+/* pink second line of the caption */
+.tag b{color:#ff7ab6;font-weight:400}
+/* hint on the right */
+.hint{position:fixed;right:14px;bottom:18px;font:11px ui-monospace,Menlo,monospace;color:#777;pointer-events:none}
+/* flower picker bar across the top */
+.ui{position:fixed;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;font:11px ui-monospace,Menlo,monospace}
+/* hide the picker when ?ui=0 */
+.ui.off{display:none}
+/* one flower chip */
+.ui button{font:inherit;color:#bba9b2;background:rgba(20,12,16,.8);border:1px solid #3a2a32;padding:6px 9px;cursor:pointer}
+/* chosen chip */
+.ui button.on{color:#fff;border-color:#e8336b;background:#3a0f22}
+/* palette dot */
+.ui i{width:22px;height:22px;display:inline-block;border:1px solid #3a2a32;cursor:pointer}
+/* chosen palette dot */
+.ui i.on{outline:2px solid #fff;outline-offset:1px}
+</style>
+</head>
+<body>
+<!-- the drawing surface -->
+<canvas id="c"></canvas>
+<!-- caption -->
+<div class="tag">moratamothodevs.co.za<br><b>flowers that never wilt</b></div>
+<!-- hint -->
+<div class="hint">drag · tap to zoom</div>
+<!-- flower picker: tap flowers to add or remove them, pick a colour -->
+<div class="ui" id="ui"></div>
+<script>
+// grab the canvas
+const cv = document.getElementById('c');
+// get its 2D drawing tool
+const ctx = cv.getContext('2d');
+// does the phone ask for less motion?
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ================= SMALL HELPERS =================
+// length-1 version of a vector
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+// cross product of two vectors
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+// add vector v times s onto point o
+const ax = (o, v, s) => { o[0] += v[0] * s; o[1] += v[1] * s; o[2] += v[2] * s; };
+// mix two vectors: a*s + b*t
+const lin = (a, s, b, t) => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
+// two axes at right angles to A (so we can spin things around A)
+function basis(A) { const t = Math.abs(A[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; const U = norm(cross(A, t)); return [U, cross(A, U)]; }
+// repeatable random numbers so the bouquet looks the same every time
+let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+// cheap noise from two numbers
+const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+// blend between a and b
+const mix = (a, b, t) => a + (b - a) * t;
+// keep x between a and b
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+// ================= COLOURS =================
+// each palette: deep (base/shadow), main (petal body), light (edges/tips)
+const PALETTES = {
+  stargazer: { deep: [140, 16, 56],  main: [214, 56, 126],  light: [252, 238, 242] }, // pink stargazer
+  blush:     { deep: [196, 84, 124], main: [255, 154, 188], light: [255, 241, 246] }, // soft pink
+  ruby:      { deep: [92, 6, 22],    main: [182, 22, 48],   light: [255, 122, 140] }, // deep red
+  sunny:     { deep: [196, 116, 18], main: [246, 192, 58],  light: [255, 246, 212] }, // yellow
+  lilac:     { deep: [78, 40, 138],  main: [156, 106, 214], light: [241, 229, 255] }, // purple
+  white:     { deep: [196, 190, 176], main: [244, 240, 232], light: [255, 255, 255] }  // white
+};
+// blend two colours: a to b by t
+const mixc = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+// the palette the petals use right now
+let PAL = PALETTES.stargazer;
+
+// ================= THE 3D POINTS =================
+// every point: x, y, z, normal x, normal y, normal z, red, green, blue
+let P = [];
+// add one point, with a tiny colour wobble so petals look like real fabric/thread
+function add(p, n, r, g, b) {
+  // a repeatable wobble from the point's position
+  const w = 0.93 + 0.14 * hash(p[0] * 91 + p[2] * 7, p[1] * 53);
+  // save it
+  P.push(p[0], p[1], p[2], n[0], n[1], n[2], r * w, g * w, b * w);
+}
+// add a point from a colour array
+const addc = (p, n, c) => add(p, n, c[0], c[1], c[2]);
+
+// ---------- a lily: 6 curling petals + stamens ----------
+function lily(C, A, sc) {
+  // two axes around the flower's facing direction
+  const [U, V] = basis(A);
+  // petal length
+  const L = 0.62 * sc;
+  // a random twist so flowers don't all line up
+  const twist = rnd() * 6.28;
+  // six petals
+  for (let k = 0; k < 6; k++) {
+    // angle of this petal around the flower
+    const th = twist + k * Math.PI / 3;
+    // direction pointing out along this petal
+    const e = lin(U, Math.cos(th), V, Math.sin(th));
+    // direction across the petal (its width)
+    const T = lin(U, -Math.sin(th), V, Math.cos(th));
+    // walk from the base of the petal to its tip
+    for (let i = 0; i <= 52; i++) {
+      // 0 at the base, 1 at the tip
+      const u = i / 52;
+      // petals open outwards and curl back near the tip
+      const a = 0.5 + 1.3 * u * u;
+      // cos and sin of that bend
+      const ca = Math.cos(a), sa = Math.sin(a);
+      // petal is thin at both ends and wide in the middle
+      const w = 0.17 * sc * Math.sin(Math.PI * Math.pow(u, 0.75));
+      // walk across the petal
+      for (let j = -10; j <= 10; j++) {
+        // -1 at one edge, +1 at the other
+        const v = j / 10;
+        // start at the flower centre
+        const p = [C[0], C[1], C[2]];
+        // move along the flower's axis (plus a cupped shape and a wavy edge)
+        ax(p, A, L * u * ca * 0.9 + 0.04 * sc * v * v + 0.012 * sc * Math.sin(u * 30) * v * v);
+        // move outwards along the petal
+        ax(p, e, L * u * sa);
+        // move sideways across the petal
+        ax(p, T, v * w);
+        // surface direction, used for lighting
+        const n = norm(lin(A, sa, e, -ca));
+        // how far from the petal's middle line (0 = middle, 1 = edge)
+        const edge = Math.abs(v);
+        // how much colour to use: strong in the middle, pale at the edges
+        const f = clamp((1 - Math.pow(edge, 1.6)) * clamp((u - 0.06) / 0.35, 0, 1), 0, 1);
+        // pale edge blending into the palette colour
+        let c = mixc(PAL.light, PAL.main, f);
+        // a darker groove down the middle of each petal
+        if (edge < 0.08 && u > 0.1) c = mixc(c, PAL.deep, 0.35);
+        // greenish-white throat at the base of the petal
+        if (u < 0.12) c = mixc([205, 228, 178], c, u / 0.12);
+        // the dark freckles real lilies have
+        if (u > 0.15 && u < 0.62 && edge < 0.7 && hash(i * 3.1 + k * 17 + C[0] * 9, j * 7.3 + C[2] * 5) < 0.06) c = PAL.deep;
+        // save the point
+        addc(p, n, c);
+      }
+    }
+  }
+  // six stamens sticking out of the middle
+  for (let s = 0; s < 6; s++) {
+    // angle of this stamen
+    const th = twist + 0.5 + s * Math.PI / 3;
+    // it leans slightly outwards
+    const d = norm(lin(A, 1, lin(U, Math.cos(th), V, Math.sin(th)), 0.38));
+    // the thin pale green stalk
+    for (let t = 0; t <= 26; t++) { const p = [C[0], C[1], C[2]]; ax(p, d, 0.46 * sc * t / 26); add(p, d, 190, 215, 150); }
+    // the orange-brown pollen tip
+    for (let q = 0; q < 30; q++) { const p = [C[0], C[1], C[2]]; ax(p, d, 0.46 * sc + (rnd() - 0.5) * 0.04 * sc); ax(p, U, (rnd() - 0.5) * 0.05 * sc); ax(p, V, (rnd() - 0.5) * 0.05 * sc); add(p, d, 176, 78, 34); }
+  }
+}
+
+// ---------- a rose: petals spiralling around the centre ----------
+function rose(C, A, sc) {
+  // axes around the rose
+  const [U, V] = basis(A);
+  // build 16 petals from the inside out
+  for (let k = 0; k < 16; k++) {
+    // inner petals are tight, outer petals sit further out
+    const r0 = (0.04 + 0.014 * k) * sc;
+    // petal height
+    const hgt = (0.17 + 0.004 * k) * sc;
+    // golden-angle spacing makes the natural spiral
+    const phi0 = k * 2.4;
+    // how far around each petal wraps
+    const span = 1.25 + 0.05 * k;
+    // walk around the petal
+    // bigger outer petals get more points so they stay solid
+    const steps = 16 + 2 * k;
+    for (let i = 0; i <= steps; i++) {
+      // 0 to 1 around the petal
+      const s = i / steps;
+      // actual angle
+      const ph = phi0 + span * s;
+      // direction outwards at this angle
+      const dir = lin(U, Math.cos(ph), V, Math.sin(ph));
+      // walk up the petal
+      for (let j = 0; j <= 14; j++) {
+        // 0 at the bottom, 1 at the top edge
+        const h = j / 14;
+        // outer petals flare open and their rims roll outwards
+        const rr = r0 * (1 + (0.1 + k * 0.025) * h * h) * (0.88 + 0.12 * Math.sin(Math.PI * s)) + (k > 9 ? 0.015 * sc * Math.pow(h, 4) : 0);
+        // the petal edge rises in the middle and dips at the sides
+        const top = h * hgt * (0.72 + 0.28 * Math.sin(Math.PI * s));
+        // start at the rose centre
+        const p = [C[0], C[1], C[2]];
+        // lift along the rose's axis
+        ax(p, A, top - 0.06 * sc);
+        // push outwards
+        ax(p, dir, rr);
+        // surface faces outwards, tilting up as it flares
+        const n = norm(lin(dir, 1, A, 0.3 * h));
+        // deep at the base, palette colour in the body, lighter at the rolled rim
+        const lift = h * 0.8 + (k / 16) * 0.2;
+        // pick the colour
+        let c = lift < 0.6 ? mixc(PAL.deep, PAL.main, lift / 0.6) : mixc(PAL.main, PAL.light, (lift - 0.6) * 0.9);
+        // darken where petals overlap at their sides, and vary each petal a little, so petals read separately
+        c = mixc(PAL.deep, c, (0.55 + 0.45 * Math.sqrt(Math.sin(Math.PI * s))) * (k % 2 ? 0.9 : 1));
+        // save the point
+        addc(p, n, c);
+      }
+    }
+  }
+  // green sepals peeking out under the rose
+  const [U2, V2] = [U, V];
+  // five sepals
+  for (let k = 0; k < 5; k++) {
+    // angle of this sepal
+    const th = k * 1.2566 + 0.3;
+    // its direction
+    const e = lin(U2, Math.cos(th), V2, Math.sin(th));
+    // walk along it
+    for (let i = 0; i <= 12; i++) { const u = i / 12; const p = [C[0], C[1], C[2]]; ax(p, A, -0.07 * sc - 0.05 * sc * u * u); ax(p, e, 0.06 * sc + 0.2 * sc * u); add(p, A, 60, 120, 60); }
+  }
+}
+
+// ---------- a tulip: six petals forming a closed cup ----------
+function tulip(C, A, sc) {
+  // axes around the tulip
+  const [U, V] = basis(A);
+  // random twist
+  const twist = rnd() * 6.28;
+  // six petals: three outer, three inner
+  for (let k = 0; k < 6; k++) {
+    // inner petals sit a little inside and between the outer ones
+    const inner = k % 2 === 1;
+    // centre angle of this petal
+    const th = twist + k * Math.PI / 3;
+    // walk up the petal
+    for (let i = 0; i <= 30; i++) {
+      // 0 at the base, 1 at the tip
+      const u = i / 30;
+      // walk across the petal
+      for (let j = -12; j <= 12; j++) {
+        // -1 to 1 across
+        const v = j / 12;
+        // the petal narrows towards a soft point at the top
+        const ang = th + v * 0.66 * (1 - 0.45 * Math.pow(u, 2.2));
+        // direction outwards at that angle
+        const dir = lin(U, Math.cos(ang), V, Math.sin(ang));
+        // bulb shape: narrow base, round belly, slightly closing top
+        const r = sc * (0.03 + 0.15 * Math.sin(Math.PI * (0.1 + 0.8 * u))) * (inner ? 0.9 : 1);
+        // height up the cup, with the middle of each petal rising to a tip
+        const h = 0.42 * sc * u + 0.05 * sc * (1 - v * v) * Math.pow(u, 3);
+        // start at the base
+        const p = [C[0], C[1], C[2]];
+        // move up
+        ax(p, A, h - 0.12 * sc);
+        // move out
+        ax(p, dir, r);
+        // surface tilts with the bulb's curve
+        const n = norm(lin(dir, 1, A, -0.45 * Math.cos(Math.PI * (0.1 + 0.8 * u))));
+        // deep at the base, palette colour above, a soft pale flame at the tip
+        let c = mixc(PAL.deep, PAL.main, clamp(u * 1.8, 0, 1));
+        // pale tip
+        if (u > 0.78) c = mixc(c, PAL.light, (u - 0.78) * 1.6);
+        // faint vertical streaks
+        if (Math.abs(Math.sin(v * 9)) < 0.12) c = mixc(c, PAL.deep, 0.15);
+        // save the point
+        addc(p, n, c);
+      }
+    }
+  }
+  // fill the inside of the cup so you never see through it
+  for (let m = 0; m < 260; m++) {
+    // spiral radius and angle
+    const rr = 0.13 * sc * Math.sqrt(m / 260), an = m * 2.39996;
+    // point on a disc deep inside the cup
+    const p = [C[0], C[1], C[2]];
+    // a little way up from the base
+    ax(p, A, 0.06 * sc); ax(p, lin(U, Math.cos(an), V, Math.sin(an)), rr);
+    // dark inner colour
+    addc(p, A, mixc(PAL.deep, [40, 30, 20], 0.4));
+  }
+}
+
+// ---------- a daisy-type flower: flat ray petals around a domed centre ----------
+function daisy(C, A, sc, sun) {
+  // axes around the flower
+  const [U, V] = basis(A);
+  // sunflowers are bigger with more petals
+  const N = sun ? 30 : 22, R = (sun ? 0.16 : 0.08) * sc, L = (sun ? 0.3 : 0.27) * sc;
+  // random twist
+  const twist = rnd() * 6.28;
+  // ray petals
+  for (let k = 0; k < N; k++) {
+    // angle of this petal (sunflowers get a second offset row)
+    const th = twist + k * 6.2832 / N + (sun && k % 2 ? 0.1 : 0);
+    // outward direction
+    const e = lin(U, Math.cos(th), V, Math.sin(th));
+    // across direction
+    const T = lin(U, -Math.sin(th), V, Math.cos(th));
+    // walk out along the petal
+    for (let i = 0; i <= 18; i++) {
+      // 0 at the centre edge, 1 at the tip
+      const u = i / 18;
+      // narrow, rounded petal
+      const w = (sun ? 0.05 : 0.034) * sc * Math.sin(Math.PI * Math.pow(u, 0.6));
+      // walk across
+      for (let j = -4; j <= 4; j++) {
+        // -1 to 1
+        const v = j / 4;
+        // start at the centre
+        const p = [C[0], C[1], C[2]];
+        // out from the disc
+        ax(p, e, R * 0.9 + L * u);
+        // petals droop slightly, back row sits lower
+        ax(p, A, -0.07 * sc * u * u - (sun && k % 2 ? 0.015 * sc : 0));
+        // across
+        ax(p, T, v * w);
+        // petal colour
+        let c = sun ? mixc([170, 100, 12], [252, 206, 52], clamp(u * 1.6, 0, 1)) : mixc([236, 230, 200], [255, 255, 252], clamp(u * 2, 0, 1));
+        // every other petal a shade darker, edges darker, so petals separate
+        c = mixc([120, 80, 30], c, (k % 2 ? 0.82 : 1) * (1 - 0.25 * v * v));
+        // save it (facing mostly forward)
+        addc(p, norm(lin(A, 1, e, 0.15 * u)), c);
+      }
+    }
+  }
+  // the centre disc, seeds laid out in a golden spiral
+  const S = sun ? 1100 : 340;
+  // every seed
+  for (let m = 0; m < S; m++) {
+    // spiral radius
+    const rr = R * Math.sqrt(m / S);
+    // spiral angle
+    const a = m * 2.39996;
+    // out from the centre
+    const dir = lin(U, Math.cos(a), V, Math.sin(a));
+    // dome height
+    const h = 0.04 * sc * (1 - (rr / R) * (rr / R));
+    // start at the centre
+    const p = [C[0], C[1], C[2]];
+    // up and out
+    ax(p, A, h); ax(p, dir, rr);
+    // sunflower centres are dark brown, daisies golden
+    const c = sun ? (m % 3 ? [70, 40, 18] : [110, 66, 26]) : (m % 4 ? [238, 168, 28] : [205, 128, 18]);
+    // save
+    addc(p, norm(lin(A, 1, dir, rr / R * 0.6)), c);
+  }
+}
+
+// ---------- a leaf ----------
+function leaf(C, D, up, sc) {
+  // sideways direction across the leaf
+  const S = norm(cross(D, up));
+  // the leaf's face direction
+  const N = norm(cross(S, D));
+  // walk along the leaf
+  for (let i = 0; i <= 34; i++) {
+    // 0 at the stem, 1 at the tip
+    const u = i / 34;
+    // leaf is pointed at both ends
+    const w = 0.13 * sc * Math.sin(Math.PI * Math.pow(u, 0.8));
+    // walk across the leaf
+    for (let j = -7; j <= 7; j++) {
+      // -1 to 1 across
+      const v = j / 7;
+      // start at the stem
+      const p = [C[0], C[1], C[2]];
+      // go along the leaf, drooping towards the tip
+      ax(p, D, 0.55 * sc * u);
+      ax(p, N, -0.18 * sc * u * u + 0.03 * sc * v * v);
+      // go across
+      ax(p, S, v * w);
+      // darker middle vein and side veins
+      const vein = Math.abs(v) < 0.12 || Math.abs(Math.sin(u * 22 - Math.abs(v) * 4)) < 0.1 ? 0.78 : 1;
+      // save a green point
+      add(p, N, 52 * vein, mix(150, 112, u) * vein, 64 * vein);
+    }
+  }
+}
+
+// ---------- baby's breath: tiny white filler blossoms ----------
+function babysBreath() {
+  // lots of small clusters around the dome
+  for (let c = 0; c < 70; c++) {
+    // random direction on the upper dome
+    const yv = 0.15 + rnd() * 0.85, th = rnd() * 6.2832, rv = Math.sqrt(1 - yv * yv);
+    // cluster centre, sitting between and just above the flowers
+    const base = lin(DOME, 1, [Math.cos(th) * rv, yv, Math.sin(th) * rv], 1.0 + rnd() * 0.14);
+    // a few blossoms per cluster
+    for (let b = 0; b < 7; b++) {
+      // blossom position
+      const q = [base[0] + (rnd() - 0.5) * 0.12, base[1] + (rnd() - 0.5) * 0.12, base[2] + (rnd() - 0.5) * 0.12];
+      // each blossom is a tiny puff of points
+      for (let k = 0; k < 6; k++) add([q[0] + (rnd() - 0.5) * 0.02, q[1] + (rnd() - 0.5) * 0.02, q[2] + (rnd() - 0.5) * 0.02], [0, 1, 0], 250, 248, 240);
+    }
+  }
+}
+
+// ---------- the basket ----------
+function basket(col) {
+  // walk around the basket
+  for (let i = 0; i < 260; i++) {
+    // angle around
+    const ph = i / 260 * Math.PI * 2;
+    // walk from the bottom to the top
+    for (let j = 0; j <= 80; j++) {
+      // 0 at the bottom, 1 at the rim
+      const t = j / 80;
+      // the basket widens towards the top
+      const r = 0.52 + 0.72 * Math.pow(t, 0.75);
+      // height of this ring
+      const y = -1.55 + 1.55 * t;
+      // point on the surface
+      const p = [Math.cos(ph) * r, y, Math.sin(ph) * r];
+      // surface faces outwards and slightly down
+      const n = norm([Math.cos(ph), -0.35, Math.sin(ph)]);
+      // which woven row we're in
+      const row = Math.floor(t * 15);
+      // over-under weave pattern
+      const s = Math.sin(ph * 30 + row * Math.PI);
+      // brighter where the strand is on top
+      const w = 0.8 + 0.2 * Math.sign(s) * Math.min(1, Math.abs(s) * 3);
+      // thin dark gap between rows
+      const gap = (t * 15) % 1 < 0.12 ? 0.7 : 1;
+      // save a basket point
+      add(p, n, col[0] * w * gap, col[1] * w * gap, col[2] * w * gap);
+    }
+  }
+  // thick rolled rim around the top of the basket
+  for (let i = 0; i < 280; i++) {
+    // angle around the rim
+    const ph = i / 280 * Math.PI * 2;
+    // angle around the rim's tube
+    for (let j = 0; j < 14; j++) {
+      // tube angle
+      const q = j / 14 * Math.PI * 2;
+      // outward direction
+      const o = [Math.cos(ph), 0, Math.sin(ph)];
+      // tube surface direction
+      const n = [o[0] * Math.cos(q), Math.sin(q), o[2] * Math.cos(q)];
+      // point on the tube
+      const p = [o[0] * 1.24 + n[0] * 0.07, 0.02 + n[1] * 0.07, o[2] * 1.24 + n[2] * 0.07];
+      // twisted rope stripes
+      const st = Math.sin(ph * 60 + q * 2) > 0 ? 1.16 : 0.96;
+      // save a lighter rim point
+      add(p, n, Math.min(255, col[0] * st), Math.min(255, col[1] * st), Math.min(255, col[2] * st));
+    }
+  }
+}
+
+// ================= BUILD THE BOUQUET =================
+// centre of the dome of flowers
+const DOME = [0, 0.28, 0];
+// flower makers by name, with a size factor
+const MAKERS = {
+  lily: { make: (C, A, s) => lily(C, A, s), size: 1 },              // lily
+  rose: { make: (C, A, s) => rose(C, A, s), size: 1.05 },           // rose
+  tulip: { make: (C, A, s) => tulip(C, A, s), size: 1.45 },         // tulip
+  daisy: { make: (C, A, s) => daisy(C, A, s, false), size: 1 },     // daisy
+  sunflower: { make: (C, A, s) => daisy(C, A, s, true), size: 0.95 } // sunflower
+};
+// basket colours per palette
+const BASKETS = { stargazer: [200, 116, 156], blush: [226, 176, 196], ruby: [138, 74, 50], sunny: [196, 156, 98], lilac: [180, 160, 210], white: [210, 196, 176] };
+// the packed points the renderer draws
+let pts = new Float32Array(0);
+// build the whole bouquet from a settings object
+function build(cfg) {
+  // which flowers (at least one)
+  const types = (cfg.flowers || []).filter(t => MAKERS[t]);
+  // fall back to lilies and roses
+  if (!types.length) types.push('lily', 'rose');
+  // palette
+  PAL = PALETTES[cfg.palette] || PALETTES.stargazer;
+  // start fresh
+  P = [];
+  // same random numbers every build
+  seed = 11;
+  // the basket
+  basket(BASKETS[cfg.palette] || BASKETS.stargazer);
+  // how many flowers
+  const COUNT = 17;
+  // place flowers evenly over a dome (Fibonacci spiral trick)
+  for (let i = 0; i < COUNT; i++) {
+    // how far down from the top (0 = top)
+    const yv = 1 - (i + 0.5) / COUNT * 0.92;
+    // radius of that ring
+    const rv = Math.sqrt(1 - yv * yv);
+    // spiral angle
+    const th = i * 2.39996;
+    // direction from the dome centre
+    const dir = [Math.cos(th) * rv, yv, Math.sin(th) * rv];
+    // where the flower sits
+    const C = lin(DOME, 1, dir, 0.98);
+    // which way the flower faces (outwards, a bit upwards)
+    const A = norm(lin(dir, 0.85, [0, 1, 0], 0.25));
+    // slightly different sizes
+    const sc = 0.85 + rnd() * 0.3;
+    // pick the flower type, spreading types around the dome
+    const m = MAKERS[types[i % types.length]];
+    // make it
+    m.make(C, A, sc * m.size);
+  }
+  // leaves poking out around the rim
+  for (let i = 0; i < 9; i++) {
+    // angle around
+    const th = i / 9 * Math.PI * 2 + 0.3;
+    // outward direction, slightly up
+    const D = norm([Math.cos(th), 0.25, Math.sin(th)]);
+    // start just inside the rim
+    leaf([Math.cos(th) * 0.95, 0.1, Math.sin(th) * 0.95], D, [0, 1, 0], 1);
+  }
+  // optional baby's breath filler
+  if (cfg.baby) babysBreath();
+  // pack everything into a fast array
+  pts = new Float32Array(P);
+  // free the temporary list
+  P = [];
+}
+// read settings from the link, e.g. #f=rose,tulip&p=ruby&b=1
+function readHash() {
+  // parse the part after #
+  const q = new URLSearchParams(location.hash.slice(1));
+  // build a settings object
+  return { flowers: (q.get('f') || 'lily,rose').split(','), palette: q.get('p') || 'stargazer', baby: q.get('b') === '1', ui: q.get('ui') !== '0' };
+}
+// current settings
+let CFG = readHash();
+// build once at start
+build(CFG);
+// rebuild whenever the link changes
+addEventListener('hashchange', () => { CFG = readHash(); build(CFG); syncUI(); });
+
+// ================= SCREEN SETUP =================
+// sizes and buffers, filled in by resize()
+let W, H, cell, cols, rows, img, buf32, zb, cb, mask;
+// black, as a packed colour
+const BG = 0xff000000;
+// set everything up for the current screen size
+function resize() {
+  // a bit of extra sharpness on retina screens, but not too much (speed)
+  const dpr = Math.min(1.5, devicePixelRatio || 1);
+  // real pixel width
+  W = Math.floor(innerWidth * dpr);
+  // real pixel height
+  H = Math.floor(innerHeight * dpr);
+  // size the canvas
+  cv.width = W; cv.height = H;
+  // size of one "stitch" square (smaller = more detailed, more realistic)
+  cell = Math.max(3, Math.round(Math.min(W, H) / 150));
+  // how many stitches across
+  cols = Math.ceil(W / cell);
+  // how many stitches down
+  rows = Math.ceil(H / cell);
+  // pixel buffer we write into
+  img = ctx.createImageData(W, H);
+  // view the pixels as whole colours (faster)
+  buf32 = new Uint32Array(img.data.buffer);
+  // depth of the closest point in each stitch
+  zb = new Float32Array(cols * rows);
+  // colour of the closest point in each stitch
+  cb = new Uint32Array(cols * rows);
+  // brightness pattern inside one stitch (makes the cross-stitch look)
+  mask = new Float32Array(cell * cell);
+  // fill in that pattern
+  for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {
+    // a 1-pixel dark gap between stitches
+    if (x === cell - 1 || y === cell - 1) { mask[y * cell + x] = 0; continue; }
+    // distance from each diagonal of the X
+    const d1 = Math.abs(x - y), d2 = Math.abs(x + y - (cell - 2));
+    // the X strands are brighter
+    let m = Math.min(d1, d2) <= Math.max(0.6, cell * 0.14) ? 1.12 : 0.74;
+    // top/left edge slightly darker for depth
+    if (x === 0 || y === 0) m *= 0.85;
+    // save it
+    mask[y * cell + x] = m;
+  }
+}
+// run once now
+resize();
+// and again whenever the screen changes size
+addEventListener('resize', resize);
+
+// ================= CAMERA & MOTION =================
+// light direction, in camera space
+const LIGHT = norm([-0.45, 0.65, 0.62]);
+// start time
+const t0 = performance.now();
+// extra spin from dragging
+let yawDrag = 0;
+// time of the last tap-zoom
+let zoomKick = -99;
+// smooth 0→1 step
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+// how zoomed-in we are at time t
+function zoomAt(t) {
+  // no zooming if the phone asks for calm motion
+  if (calm) return 1;
+  // where we are in the 11-second cycle
+  const p = t % 11;
+  // zoom in around 5s, back out around 8.5s
+  let z = 1 + 0.8 * (ease((p - 5) / 1.6) - ease((p - 8.5) / 1.6));
+  // a tap also zooms in for a moment
+  const k = t - zoomKick;
+  // add the tap zoom if it's happening
+  if (k >= 0 && k < 3.4) z = Math.max(z, 1 + 0.8 * (ease(k / 0.8) - ease((k - 2.2) / 1.1)));
+  // done
+  return z;
+}
+
+// ================= DRAW ONE FRAME =================
+function frame(now) {
+  // seconds since start
+  const t = (now - t0) / 1000;
+  // spin around the vertical axis
+  const yaw = (calm ? 0.08 : 0.38) * t + yawDrag;
+  // look down from slightly above, gently bobbing
+  const pitch = 0.3 + 0.06 * Math.sin(t * 0.5);
+  // current zoom
+  const zoom = zoomAt(t);
+  // 0 when zoomed out, 1 when fully zoomed in
+  const zi = clamp((zoom - 1) / 0.8, 0, 1);
+  // when zoomed in, aim at the flowers instead of the whole basket
+  const ty = mix(-0.32, 0.55, zi);
+  // pre-compute rotations
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  // reset depth (everything far away)
+  zb.fill(1e9);
+  // reset colours (nothing drawn)
+  cb.fill(0);
+  // camera distance
+  const camD = 4.6;
+  // projection size in stitches
+  const scale = Math.min(cols * 0.255, rows * 0.2) * zoom;
+  // screen centre in stitches
+  const ox = cols / 2, oy = rows * 0.47;
+  // when zoomed in, paint each point a bit bigger so there are no holes
+  const splat = zoom > 1.05;
+  // go through every point
+  for (let i = 0; i < pts.length; i += 9) {
+    // point position, shifted so we aim at ty
+    const x = pts[i], y = pts[i + 1] - ty, z = pts[i + 2];
+    // spin around the vertical axis
+    const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+    // tilt to look from above
+    const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+    // distance from the camera
+    const d = camD - z2;
+    // skip anything behind the camera
+    if (d < 0.4) continue;
+    // perspective: closer things look bigger
+    const f = scale * camD / d;
+    // screen stitch column
+    const sx = (ox + x1 * f) | 0;
+    // screen stitch row
+    const syy = (oy - y2 * f) | 0;
+    // skip if off screen
+    if (sx < 0 || syy < 0 || sx >= cols || syy >= rows) continue;
+    // index of that stitch
+    const idx = syy * cols + sx;
+    // only draw if this point is the closest one in that stitch
+    if (d >= zb[idx]) continue;
+    // rotate the surface direction the same way
+    const nx = pts[i + 3], ny = pts[i + 4], nz = pts[i + 5];
+    const nx1 = nx * cy - nz * sy, nz1 = nx * sy + nz * cy;
+    const ny2 = ny * cp - nz1 * sp, nz2 = ny * sp + nz1 * cp;
+    // how much light hits it (both sides of thin petals catch light)
+    const l = Math.abs(nx1 * LIGHT[0] + ny2 * LIGHT[1] + nz2 * LIGHT[2]);
+    // final brightness, a little dimmer further back
+    const sh = (0.36 + 0.82 * l) * clamp(1.3 - (d - camD) * 0.22, 0.55, 1.3);
+    // shaded red, green, blue
+    const r = Math.min(255, pts[i + 6] * sh) | 0, g = Math.min(255, pts[i + 7] * sh) | 0, b = Math.min(255, pts[i + 8] * sh) | 0;
+    // pack the colour
+    const col = (255 << 24) | (b << 16) | (g << 8) | r;
+    // remember depth and colour
+    zb[idx] = d; cb[idx] = col;
+    // fill neighbours too when zoomed in
+    if (splat) {
+      // stitch to the right
+      if (sx + 1 < cols && d < zb[idx + 1]) { zb[idx + 1] = d; cb[idx + 1] = col; }
+      // stitch below
+      if (syy + 1 < rows && d < zb[idx + cols]) { zb[idx + cols] = d; cb[idx + cols] = col; }
+      // stitch diagonally below-right
+      if (sx + 1 < cols && syy + 1 < rows && d < zb[idx + cols + 1]) { zb[idx + cols + 1] = d; cb[idx + cols + 1] = col; }
+    }
+  }
+  // clear the screen to black
+  buf32.fill(BG);
+  // paint every stitch
+  for (let ry = 0; ry < rows; ry++) {
+    // pixel row where this stitch row starts
+    const py = ry * cell;
+    // each stitch in the row
+    for (let rx = 0; rx < cols; rx++) {
+      // its colour
+      const c = cb[ry * cols + rx];
+      // nothing here, stay black
+      if (!c) continue;
+      // unpack red, green, blue
+      const r = c & 255, g = (c >> 8) & 255, b = (c >>> 16) & 255;
+      // pixel column where this stitch starts
+      const px = rx * cell;
+      // paint the stitch pattern pixel by pixel
+      for (let yy = 0; yy < cell && py + yy < H; yy++) {
+        // start of this pixel row in the buffer
+        const o = (py + yy) * W + px;
+        // start of this row in the pattern
+        const mr = yy * cell;
+        // each pixel across
+        for (let xx = 0; xx < cell && px + xx < W; xx++) {
+          // pattern brightness
+          const m = mask[mr + xx];
+          // gaps stay black
+          if (m === 0) continue;
+          // write the shaded colour
+          buf32[o + xx] = (255 << 24) | (Math.min(255, b * m) << 16) | (Math.min(255, g * m) << 8) | Math.min(255, r * m);
+        }
+      }
+    }
+  }
+  // show the finished picture
+  ctx.putImageData(img, 0, 0);
+  // draw again next frame
+  requestAnimationFrame(frame);
+}
+// start drawing
+requestAnimationFrame(frame);
+
+
+// ================= FLOWER PICKER =================
+// the picker bar
+const uiEl = document.getElementById('ui');
+// flower names shown on the chips
+const FLOWER_NAMES = { lily: 'Lilies', rose: 'Roses', tulip: 'Tulips', daisy: 'Daisies', sunflower: 'Sunflowers' };
+// swatch colour for each palette dot
+const DOTS = { stargazer: '#d6387e', blush: '#ff9abc', ruby: '#b61630', sunny: '#f6c03a', lilac: '#9c6ad6', white: '#f4f0e8' };
+// write the current settings into the link (which triggers a rebuild)
+function setCfg(c) { location.hash = 'f=' + c.flowers.join(',') + '&p=' + c.palette + (c.baby ? '&b=1' : ''); }
+// redraw the chips to match the settings
+function syncUI() {
+  // hide when ?ui=0 (used when the bouquet is embedded in the gift)
+  uiEl.className = 'ui' + (CFG.ui ? '' : ' off');
+  // start empty
+  uiEl.innerHTML = '';
+  // one chip per flower type
+  Object.keys(FLOWER_NAMES).forEach(t => {
+    // make the chip
+    const b = document.createElement('button');
+    // its label
+    b.textContent = FLOWER_NAMES[t];
+    // highlight if chosen
+    if (CFG.flowers.includes(t)) b.className = 'on';
+    // toggle on tap (always keep at least one flower)
+    b.onclick = () => { const f = CFG.flowers.includes(t) ? CFG.flowers.filter(x => x !== t) : CFG.flowers.concat(t); if (f.length) setCfg({ ...CFG, flowers: f }); };
+    // add it
+    uiEl.appendChild(b);
+  });
+  // baby's breath toggle
+  const bb = document.createElement('button');
+  // label
+  bb.textContent = "+ Baby's breath";
+  // highlight if on
+  if (CFG.baby) bb.className = 'on';
+  // toggle
+  bb.onclick = () => setCfg({ ...CFG, baby: !CFG.baby });
+  // add it
+  uiEl.appendChild(bb);
+  // a palette dot per colour
+  Object.keys(DOTS).forEach(p => {
+    // make the dot
+    const d = document.createElement('i');
+    // its colour
+    d.style.background = DOTS[p];
+    // highlight if chosen
+    if (CFG.palette === p) d.className = 'on';
+    // pick on tap
+    d.onclick = () => setCfg({ ...CFG, palette: p });
+    // add it
+    uiEl.appendChild(d);
+  });
+}
+// draw the picker once at start
+syncUI();
+
+// ================= TOUCH & MOUSE =================
+// is a finger or mouse down?
+let down = false;
+// where it started
+let startX = 0, lastX = 0;
+// finger or mouse pressed
+cv.addEventListener('pointerdown', e => { down = true; startX = lastX = e.clientX; cv.setPointerCapture(e.pointerId); });
+// moving while pressed spins the bouquet
+cv.addEventListener('pointermove', e => { if (!down) return; yawDrag += (e.clientX - lastX) * 0.01; lastX = e.clientX; });
+// released: if it barely moved, treat it as a tap and zoom in
+cv.addEventListener('pointerup', e => { down = false; if (Math.abs(e.clientX - startX) < 6) zoomKick = (performance.now() - t0) / 1000; });
+</script>
+</body>
+</html>
